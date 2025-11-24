@@ -75,9 +75,24 @@ class WebSocketServer:
             if websocket in self.clients:
                 del self.clients[websocket]
 
-    async def start(self):
-        await websockets.asyncio.server.serve(self.handle_client, "192.168.2.35", 8080)
-        print("WebSocket server started on ws://192.168.2.35:8080")
+    async def start(self, host: str = "0.0.0.0", port: int = 8080):
+        """启动WebSocket服务器"""
+        await websockets.asyncio.server.serve(self.handle_client, host, port)
+        if host != "0.0.0.0" and host != "":
+            print(f"WebSocket available at: ws://{host}:{port}")
+            return
+        
+        import socket
+        hostname = socket.gethostname()
+        ipv4 = set()
+        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127."):
+                ipv4.add(ip)
+        print("WebSocket available at:")
+        for ip in ipv4:
+            print(f"  ws://{ip}:{port}")
+        print(f"  ws://127.0.0.1:{port}   (local only)")
 
     def _format_exception(self, e: Exception) -> str:
         """格式化异常信息"""
