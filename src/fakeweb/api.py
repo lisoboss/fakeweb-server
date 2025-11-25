@@ -1,5 +1,5 @@
 import json
-from typing import Callable, Set
+from typing import Awaitable, Callable, Set
 
 from websockets.asyncio.server import ServerConnection
 
@@ -23,6 +23,7 @@ class FakeBrowserManager:
             lambda *events: websocket.send(
                 json.dumps([event.dict for event in events])
             ),
+            lambda: websocket.close(),
         )
 
 
@@ -58,15 +59,24 @@ class FakeBrowser:
     """高级协议封装"""
 
     def __init__(
-        self, device_id: str, event_manager: AsyncEventManager, send_callback: Callable
+        self, device_id: str, event_manager: AsyncEventManager, send_callback: Callable, disconnect_callback: Callable
     ):
         self.device_id = device_id
         self._event_manager = event_manager
         self._send_callback = send_callback
+        self._disconnect_callback = disconnect_callback
         self._start_url = ""
 
     def __str__(self):
         return f"<{self.__module__}.{self.__class__.__name__}({self.device_id}) object at 0x{id(self):X}>"
+    
+    def __del__(self):
+        async def disconnect():
+            try:
+                await self.disconnect()
+            except:
+                pass
+        asyncio.create_task(disconnect())
 
     def _create_event(self, type: str, content, parent_id: str | None = None) -> Event:
         return self._event_manager.create_event(
@@ -74,6 +84,9 @@ class FakeBrowser:
             content=content,
             parent_id=parent_id,
         )
+
+    def disconnect(self) -> Awaitable:
+        return self._disconnect_callback()
 
     def hook_network(self, callback: Callable[[str], Any]):
         self._event_manager.add_hook(EventType.NETWORK_LOG, callback)
